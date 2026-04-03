@@ -1,0 +1,1 @@
+import sys, queue, tkinter as tk; sys.path.append('d:/Personal/stock'); import stock_gui; root = tk.Tk(); app = stock_gui.App(); app.tv.set('FPT'); app._go(); root.after(5000, root.destroy); root.mainloop() 

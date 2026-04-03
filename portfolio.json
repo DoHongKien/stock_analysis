@@ -1,0 +1,23 @@
+[
+  {
+    "ticker": "HPG",
+    "entry_date": "25/03/2026",
+    "entry_price": 26250,
+    "quantity": 100,
+    "note": ""
+  },
+  {
+    "ticker": "VCB",
+    "entry_date": "10/03/2026",
+    "entry_price": 59800,
+    "quantity": 10,
+    "note": ""
+  },
+  {
+    "ticker": "FPT",
+    "entry_date": "02/03/2026",
+    "entry_price": 92800,
+    "quantity": 10,
+    "note": ""
+  }
+]

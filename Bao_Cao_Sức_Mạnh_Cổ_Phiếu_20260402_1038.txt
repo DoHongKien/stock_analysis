@@ -1,0 +1,19 @@
+============================================================
+ BÁO CÁO NHẬN ĐỊNH CỔ PHIẾU MẠNH - HỆ THỐNG 'THỢ SĂN' 
+============================================================
+Thời gian lập báo cáo: 02/04/2026 10:38:11
+
+--- TOP BẢNG XẾP HẠNG CÁC MÃ KHỎE NHẤT VƯỢT MA20 ---
+ Mã CP  Giá hiện tại (VNĐ)  Đường MA20 (VNĐ)  Xung lực 1 tháng (%) Trạng thái Xu hướng
+VHM.VN            110200.0           99290.0                 16.00       Uptrend (Tốt)
+HPG.VN             27150.0           26600.0                 -0.37       Uptrend (Tốt)
+HSG.VN             14900.0           14530.0                 -0.67       Uptrend (Tốt)
+KDH.VN             26500.0           25720.0                 -0.93       Uptrend (Tốt)
+MBB.VN             26500.0           26135.0                 -2.03       Uptrend (Tốt)
+
+------------------------------------------------------------
+
+[!] BÀI HỌC TỪ MENTOR (HÀNH ĐỘNG):
+1. TƯ DUY (MINDSET): Mã mạnh nhất bảng KHÔNG PHẢI là mã mua ngay bằng mọi giá. Nó có thể đang rơi vào vùng 'Quá mua' (FOMO).
+2. CHIẾN LƯỢC VÀO LỆNH: Hãy kiên nhẫn rình mồi. Quan sát các cổ phiếu trong Top này. Chờ khi thị trường chung rung lắc dài hạn, những cổ phiếu này điều chỉnh giảm nhẹ về SÁT đường MA20 với thanh khoản (Volume) cạn kiệt, đó mới là điểm giải ngân an toàn.
+3. QUẢN TRỊ RỦI RO: Nếu quyết định mua, mức cắt lỗ tuyệt đối là khi Giá đóng cửa thủng (rớt xuống) dưới chính đường MA20 đó, chặn lỗ tối đa 7%!

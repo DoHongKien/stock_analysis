@@ -296,6 +296,33 @@ class LevelTooltip:
             self.tip = None
 
 
+# ── INFO TOOLTIP (Mentor Explanations) ─────────────────────
+class InfoTooltip:
+    def __init__(self, widget, title, text, fg=ACCENT):
+        self.widget = widget; self.title = title; self.text = text; self.fg = fg
+        self.tip = None
+        widget.bind("<Enter>", self.show, add="+")
+        widget.bind("<Leave>", self.hide, add="+")
+
+    def show(self, event=None):
+        if self.tip: return
+        x = self.widget.winfo_rootx()
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+        self.tip = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry(f"+{x}+{y}")
+        tw.configure(bg=BORDER)
+        outer = tk.Frame(tw, bg=BG_CARD, padx=14, pady=10)
+        outer.pack(padx=1, pady=1)
+        tk.Label(outer, text=self.title, font=("Segoe UI", 10, "bold"), fg=self.fg, bg=BG_CARD).pack(anchor="w")
+        ttk.Separator(outer, orient="horizontal").pack(fill="x", pady=4)
+        tk.Label(outer, text=self.text, font=("Segoe UI", 9), fg=TEXT, bg=BG_CARD, justify="left", wraplength=400).pack(anchor="w")
+
+    def hide(self, event=None):
+        if self.tip:
+            self.tip.destroy()
+            self.tip = None
+
 # ── SIGNAL TOOLTIP ───────────────────────────────────────────
 class SignalTooltip:
     SIGNALS = {
@@ -748,31 +775,43 @@ class ExitAnalyzer:
 
         # ── Net score & verdict ─────────────────────────────────
         net = sell_score - buy_score
+        is_loss = pnl_pct is not None and pnl_pct < 0
+
         if net >= 4:
-            verdict = 'CẮT LỖ / CHỐT LỜI'
+            verdict = 'BÁN CẮT LỖ' if is_loss else 'CHỐT LỜI'
         elif net >= 2:
-            verdict = 'CHỐT LỜI 1 PHẦN'
+            verdict = 'HẠ TỶ TRỌNG' if is_loss else 'CHỐT LỜI 1 PHẦN'
         elif net <= -3:
             verdict = 'MUA THÊM'
         else:
             verdict = 'GIỮ NGUYÊN'
 
-        # Nếu rõ ràng là cắt lỗ (> 7% loss hoặc phá HT)
-        if entry_price and entry_price > 0 and pnl_pct and pnl_pct <= -7:
+        # Rõ ràng là cắt lỗ (> 7% loss hoặc phá HT)
+        if entry_price and entry_price > 0 and pnl_pct is not None and pnl_pct <= -7:
             verdict = 'CẮT LỖ'
         elif ht and close < ht * 0.93:
             verdict = 'CẮT LỖ'
         elif kc and close >= kc * 0.98 and net >= 2:
-            verdict = 'CHỐT LỜI'
-        elif entry_price and entry_price > 0 and pnl_pct and pnl_pct >= 20 and net >= 1:
+            verdict = 'BÁN KỸ THUẬT' if is_loss else 'CHỐT LỜI'
+        elif entry_price and entry_price > 0 and pnl_pct is not None and pnl_pct >= 15 and net >= 1:
             verdict = 'CHỐT LỜI'
 
         # ── Mức giá gợi ý ──────────────────────────────────────
         sl_price = ht * 0.95 if ht else close * 0.93
-        # TP1 = mục tiêu trung hạn (giữa giá + KC)
-        tp1 = (close + kc) / 2 if kc else close * 1.08
-        # TP2 = KC gần nhất
-        tp2 = kc * 0.98 if kc else close * 1.15
+        if entry_price and entry_price > 0:
+            sl_price = max(sl_price, entry_price * 0.93)
+            
+        if entry_price and entry_price > 0 and entry_price >= (kc * 0.98 if kc else 0):
+            # Nếu lỡ đu đỉnh, dùng target cơ bản
+            tp1 = entry_price * 1.05
+            tp2 = entry_price * 1.10
+        else:
+            tp1 = (close + kc) / 2 if kc else close * 1.08
+            tp2 = kc * 0.98 if kc else close * 1.15
+            
+        # Sửa logic TP bị thấp hơn giá hiện tại
+        if tp1 <= close: tp1 = close * 1.05
+        if tp2 <= close: tp2 = close * 1.08
 
         return dict(
             verdict   = verdict,
@@ -1410,6 +1449,7 @@ class App(tk.Tk):
         pt_labels_r2 = ["📊 RSI", "📈 MACD Hist", "🎯 %B Bollinger"]
         self._ep_pt_vars = {}
         self._ep_pt_lbls = {}
+        self._ep_pt_cards = {}
 
         for row_frame, row_labels in [(pt_row1, pt_labels_r1), (pt_row2, pt_labels_r2)]:
             for i, lbl in enumerate(row_labels):
@@ -1424,14 +1464,40 @@ class App(tk.Tk):
                 cl.pack(pady=(0, 10))
                 self._ep_pt_vars[lbl] = vv
                 self._ep_pt_lbls[lbl] = cl
+                self._ep_pt_cards[lbl] = card
+
+        # Gắn Tooltips giải thích thuật ngữ (Mentor Mode)
+        InfoTooltip(self._ep_pt_cards.get("📊 RSI"), "📊 Phân tích RSI (Sức mạnh)", 
+                    "Chỉ số đo lường xung lượng thị trường (0-100):\n\n"
+                    "• Nhỏ hơn 30 (Màu xanh): QUÁ BÁN. Giá đã rơi quá đà, phe bán kiệt sức, sắp có thể nảy lên.\n"
+                    "• Lớn hơn 70 (Màu đỏ): QUÁ MUA. Giá tăng quá nóng, rủi ro ăn xả hàng cực lớn.\n"
+                    "• 40 - 60: Cân bằng, giằng co vô định.")
+        InfoTooltip(self._ep_pt_cards.get("📈 MACD Hist"), "📈 MACD Histogram (Động lượng)", 
+                    "Đo lường Mức độ chênh lệch cung cầu:\n\n"
+                    "• Cột (+) màu xanh: Khe cửa hẹp mở ra. Phe Mua đang chiếm lợi thế. Cột càng cao, đà tăng càng khỏe.\n"
+                    "• Cột (-) màu đỏ: Bão tố buông xuống. Phe Bán tàn sát mặt trận.\n"
+                    "• Giao cắt tăm tối (- sang +): Tín hiệu đảo chiều đánh lén lên trên.")
+        InfoTooltip(self._ep_pt_cards.get("🎯 %B Bollinger"), "🎯 Vị trí Bollinger (%B)", 
+                    "La bàn định vị giá so với Dải băng (0.0 -> 1.0):\n\n"
+                    "• Chạm 0.0 hoặc âm: Giá rớt đáy băng (Đạp quá lố rát mặt).\n"
+                    "• Ngưỡng 0.5: Trục tâm cân bằng giữa.\n"
+                    "• Chạm 1.0 hoặc hơn: Đụng vách trần đỉnh băng (Làm mồi cho phe chốt lời).")
 
         # ── Detail signal table — cột mô tả rộng hơn ─────────
         ep_sig_hdr = tk.Frame(S, bg=BG)
         ep_sig_hdr.pack(fill="x", padx=20, pady=(8, 2))
         self._ep_sig_title = tk.Label(
-            ep_sig_hdr, text="📋 Chi tiết tín hiệu kỹ thuật",
-            font=("Segoe UI", 9, "bold"), fg=GOLD, bg=BG, anchor="w")
+            ep_sig_hdr, text="📋 Chi tiết tín hiệu kỹ thuật (Hover để xem giải thích)",
+            font=("Segoe UI", 9, "bold"), fg=GOLD, bg=BG, anchor="w", cursor="hand2")
         self._ep_sig_title.pack(side="left")
+        
+        InfoTooltip(self._ep_sig_title, "📋 Bảng Chấm Điểm Hành Vi", 
+                    "Máy quét (Scanner) bới móc điểm yếu của cổ phiếu qua:\n\n"
+                    "1. Nến Nhật (Hammer, Engulfing, Three Black Crows...)\n"
+                    "2. Nhịp thở chỉ báo (RSI, MACD)\n"
+                    "3. Các bẫy giá hỗ trợ/kháng cự\n\n"
+                    "Mỗi tín hiệu xấu cộng điểm bán, tín hiệu tốt trừ điểm. Tổng (Net) dương mạnh là BÁN, âm mạnh là MUA.", fg=GOLD)
+
         tk.Label(ep_sig_hdr,
                  text="  (↑ tín hiệu mua | ↓ tín hiệu bán | → trung lập)",
                  font=("Segoe UI", 8), fg=TEXT_DIM, bg=BG
@@ -1482,7 +1548,7 @@ class App(tk.Tk):
     # ── Load portfolio positions for ticker ───────────────────
     def _ep_load_positions(self, ticker):
         """Điền bảng vị thế danh mục cho mã hiện tại."""
-        if not getattr(self, '_ep_pos_tree', None):
+        if not getattr(self, '_ep_pos_tree', None) or not self._ep_pos_tree.winfo_exists():
             return
             
         for i in self._ep_pos_tree.get_children():
@@ -1617,12 +1683,12 @@ class App(tk.Tk):
         close   = r['close']
 
         # Verdict banner — icon + main + sub
-        if 'CẮT LỖ' in verdict:
-            vc = RED;    icon = "✂️";  note = "Cơ sở bảo vệ vốn hàng đầu!"
+        if 'CẮT LỖ' in verdict or 'BÁN CẮT LỖ' in verdict or 'BÁN KỸ THUẬT' in verdict or 'HẠ TỶ TRỌNG' in verdict:
+            vc = RED;    icon = "✂️";  note = "Cơ sở bảo vệ vốn hàng đầu!" if 'CẮT LỖ' in verdict else "Giá đang suy yếu hoặc gặp cản, nên giảm rủi ro."
         elif 'CHỐT LỜI' in verdict:
             vc = GREEN;  icon = "🎯";  note = "Đã đạt mục tiêu lợi nhuận"
         elif 'MUA THÊM' in verdict:
-            vc = ACCENT; icon = "📈"; note = "Cơ hội tích lũ thêm"
+            vc = ACCENT; icon = "📈"; note = "Cơ hội tích lũy thêm"
         else:
             vc = GOLD;   icon = "⏸️";  note = "Chờ tín hiệu rõ hơn"
 
@@ -1691,6 +1757,9 @@ class App(tk.Tk):
         # Mentor note
         mentor_map = {
             'CẮT LỖ':           "⚠️  Mentor: Nguyên tắc số 1 — Cắt lỗ để bảo vệ vốn! Đừng để cảm xúc giữ lại cổ phiếu thua lỗ. Không có khoản đầu tư nào đáng để mất hơn 10% vốn.",
+            'BÁN CẮT LỖ':       "⚠️  Mentor: Kỹ thuật xấu và bạn đang lỗ. Hãy dứt khoát đứng ngoài!",
+            'HẠ TỶ TRỌNG':      "🛡️  Mentor: Cổ phiếu mất luân chuyển dòng tiền hoặc chạm cản lúc bạn đang lỗ. Bán thu về 50% tiền để có vị thế tâm lý tốt.",
+            'BÁN KỸ THUẬT':     "🛑  Mentor: Giá kề sát cản cứng, cửa vượt rất hẹp. Đừng ôm hy vọng cổ phiếu sẽ đi hình chữ V qua cản khi có lực bán táng xuống.",
             'CHỐT LỜI':         "🎯  Mentor: Lợi nhuận chưa chốt chỉ là con số trên giấy. Hãy chốt 50–100% khi đạt mục tiêu. Không ai phá sản vì chốt lời quá sớm!",
             'CHỐT LỜI 1 PHẦN': "💡  Mentor: Tín hiệu chưa rõ — chốt 30–50% vị thế để khoá lợi nhuận, giữ phần còn lại nếu xu hướng vẫn mạnh.",
             'MUA THÊM':         "📈  Mentor: Tín hiệu tích cực — có thể xem xét tăng vị thế 20–30% nếu nằm trong kế hoạch. Nhớ quản lý rủi ro!",
@@ -1857,9 +1926,11 @@ class App(tk.Tk):
             return "—", "neutral"
         pnl = (close - entry_price) / entry_price * 100
         if pnl <= -7:
-            return f"✂️ CẮT LỔ ({pnl:+.1f}%)", "loss"
-        if pnl >= 15 or (kc and close >= kc * 0.98):
-            return f"🎯 CHẮT LỜI ({pnl:+.1f}%)", "profit"
+            return f"✂️ CẮT LỖ ({pnl:+.1f}%)", "loss"
+        if pnl >= 15 or (kc and close >= kc * 0.98 and pnl > 0):
+            return f"🎯 CHỐT LỜI ({pnl:+.1f}%)", "profit"
+        if kc and close >= kc * 0.98 and pnl <= 0:
+            return f"🛑 BÁN HẠ ({pnl:+.1f}%)", "loss"
         if ht and close <= ht * 1.05:
             return f"📊 GIỮ — GẦN HT ({pnl:+.1f}%)", "hold"
         return f"📊 GIỮ NGUYÊN ({pnl:+.1f}%)", "hold"
